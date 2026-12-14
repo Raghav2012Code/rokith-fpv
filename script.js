@@ -34,11 +34,31 @@
   });
 
   /* ── Optional photos: drop a file at the path and it appears. Missing files are ignored. ── */
+  // Each URL is probed at most once per page load (loaded or missing); every callsite
+  // then gets its own clone of the probe, with its own alt text.
+  var photoCache = {};
   function tryPhoto(src, alt, onload) {
-    var img = new Image();
-    img.alt = alt;
-    img.onload = function () { onload(img); };
-    img.src = src;
+    var entry = photoCache[src];
+    if (entry) {
+      if (entry.probe) {
+        var img = entry.probe.cloneNode();
+        img.alt = alt;
+        onload(img);
+      } else if (!entry.dead) entry.waiters.push({ alt: alt, onload: onload });
+      return;
+    }
+    entry = photoCache[src] = { waiters: [{ alt: alt, onload: onload }] };
+    var probe = new Image();
+    probe.onload = function () {
+      entry.probe = probe;
+      entry.waiters.splice(0).forEach(function (w) {
+        var img = probe.cloneNode();
+        img.alt = w.alt;
+        w.onload(img);
+      });
+    };
+    probe.onerror = function () { entry.dead = true; entry.waiters = []; };
+    probe.src = src;
   }
   guard('portrait photo', function () {
     tryPhoto('assets/rokith.jpg', 'Rokith Kumaar', function (img) {
@@ -361,11 +381,25 @@
         Q.frame + Q.motors + Q.receiver + Q.stack + Q.camera + Q.props +
       '</g></g></g>';
     var set = spinSet(art.firstChild, Q.blades);
-    card.addEventListener('mouseenter', function () { setSpin(set, true); });
-    card.addEventListener('mouseleave', function () { setSpin(set, card.contains(document.activeElement)); });
-    card.addEventListener('focusin', function () { setSpin(set, true); });
-    card.addEventListener('focusout', function (e) { if (!card.contains(e.relatedTarget)) setSpin(set, card.matches(':hover')); });
-    tryPhoto('assets/drones/agrifly.jpg', 'Agrifly, the 10-inch agricultural drone', function (img) { art.replaceWith(img); });
+    var onEnter = function () { setSpin(set, true); },
+        onLeave = function () { setSpin(set, card.contains(document.activeElement)); },
+        onFocusOut = function (e) { if (!card.contains(e.relatedTarget)) setSpin(set, card.matches(':hover')); };
+    card.addEventListener('mouseenter', onEnter);
+    card.addEventListener('mouseleave', onLeave);
+    card.addEventListener('focusin', onEnter);
+    card.addEventListener('focusout', onFocusOut);
+    tryPhoto('assets/drones/agrifly.jpg', 'Agrifly, the 10-inch agricultural drone', function (img) {
+      // The drawing is gone: stop its spin, unregister it from the shared loop, and
+      // drop the listeners that would otherwise keep animating the detached SVG.
+      card.removeEventListener('mouseenter', onEnter);
+      card.removeEventListener('mouseleave', onLeave);
+      card.removeEventListener('focusin', onEnter);
+      card.removeEventListener('focusout', onFocusOut);
+      setSpin(set, false);
+      var i = spinSets.indexOf(set);
+      if (i >= 0) spinSets.splice(i, 1);
+      art.replaceWith(img);
+    });
   });
 
   /* ── NURA Robotics: optional photos. A file at assets/nura/<data-nura-photo>.jpg replaces that frame's placeholder. ── */
