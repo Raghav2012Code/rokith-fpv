@@ -1,11 +1,22 @@
 /* rokith.fpv — interactions. No dependencies. */
 (function () {
   'use strict';
-  var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+  var reduceMotion = reduceMQ.matches;
   var $ = function (id) { return document.getElementById(id); };
   function guard(name, fn) {
     try { fn(); } catch (e) { console.error('[rokith] ' + name + ' failed:', e); }
   }
+  // Live reduced-motion reaction, registered outside every feature guard so a feature
+  // failure cannot leave the page deaf to an OS toggle. Each feature that captured
+  // reduceMotion pushes a poke here; the shared flag flips first, then every poke runs.
+  var motionReacts = [];
+  reduceMQ.addEventListener('change', function () {
+    reduceMotion = reduceMQ.matches;
+    motionReacts.forEach(function (fn) {
+      try { fn(); } catch (e) { console.error('[rokith] reduced-motion reaction failed:', e); }
+    });
+  });
 
   /* ── Reveal on scroll: registered first, so no feature failure can leave content hidden ── */
   guard('reveal', function () {
@@ -183,7 +194,7 @@
     var dt = spinLast ? Math.min(48, now - spinLast) : 16, any = false;
     spinLast = now;
     spinSets.forEach(function (set) {
-      var goal = set.on ? 1 : 0;
+      var goal = set.on && !reduceMotion ? 1 : 0;
       set.rate += (goal - set.rate) * (1 - Math.exp(-dt / 260));
       if (!set.on && set.rate < 0.01) set.rate = 0;
       if (set.rate === 0) return;
@@ -201,13 +212,21 @@
     spinSets.push(set);
     return set;
   }
+  // `set.on` keeps the caller's desired state even while reduced motion gates the
+  // actual spin, so toggling the OS setting off can resume sets that were left on.
   function setSpin(set, on) {
-    on = on && !reduceMotion;
     if (set.on === on) return;
     set.on = on;
-    set.qa.classList.toggle('spinning', on);
+    set.qa.classList.toggle('spinning', on && !reduceMotion);
     if (!spinRaf) spinRaf = requestAnimationFrame(spinTick);
   }
+  motionReacts.push(function () {
+    spinSets.forEach(function (set) {
+      if (reduceMotion) set.rate = 0;   // stop now, don't spool down through the toggle
+      set.qa.classList.toggle('spinning', set.on && !reduceMotion);
+    });
+    if (!reduceMotion && !spinRaf) spinRaf = requestAnimationFrame(spinTick);
+  });
 
   /* 1. The build: scroll assembles the exploded quad, one stage per step */
   guard('build', function () {
@@ -239,6 +258,7 @@
       return Math.min(7, p / 0.88 * 7);   // the last stretch of scroll rests on the finished aircraft
     }
     function render(sf) {
+      var r = build.getBoundingClientRect();   // read layout before the writes below dirty it
       var active = Math.min(6, Math.floor(sf + 0.0001));
       var floating = 0;
       parts.forEach(function (g) {
@@ -261,7 +281,6 @@
         });
       }
       meter.style.transform = 'scaleX(' + n2(clamp(sf / 7)) + ')';
-      var r = build.getBoundingClientRect();
       setSpin(set, sf >= 5.9 && r.bottom > 0 && r.top < innerHeight);
     }
     function tick(now) {
@@ -280,6 +299,19 @@
     }
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onScroll);
+    motionReacts.push(function () {
+      live = !reduceMotion;
+      build.classList.toggle('no-build', !live);
+      if (!live) {
+        target = 7;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        cur = 7; last = 0;
+        render(cur);   // assembled, no tween
+      } else {
+        target = readTarget();
+        if (!raf) raf = requestAnimationFrame(tick);
+      }
+    });
     target = cur = readTarget();
     render(cur);
   });
@@ -436,14 +468,19 @@
         el.style.transform = 'translate3d(0, ' + f(y) + 'px, 0)';
       });
     }
-    function onScroll() { if (on && !raf) raf = requestAnimationFrame(drift); }
+    function onScroll() { if (on && !reduceMotion && !raf) raf = requestAnimationFrame(drift); }
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (en) {
         on = en[en.length - 1].isIntersecting;
         if (on && !reduceMotion) onScroll();
       }).observe(sec);
     }
-    if (!reduceMotion) addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('scroll', onScroll, { passive: true });
+    motionReacts.push(function () {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (reduceMotion) pars.forEach(function (el) { el.style.transform = ''; });
+      else if (on) onScroll();
+    });
   });
 
   /* ── Contact: isometric landing pad. The quad flies the approach line, touches down on the H and spools down. ── */
@@ -490,18 +527,25 @@
       shadow.style.opacity = f(0.09 * (0.25 + 0.75 * t));
     }
 
-    var landed = false;
+    var landed = false, landRaf = 0, landToken = 0;
     function land() {
-      var start = null, DUR = 2200;
+      var start = null, DUR = 2200, token = ++landToken;
       setSpin(set, true);
-      requestAnimationFrame(function step(now) {
+      landRaf = requestAnimationFrame(function step(now) {
+        if (token !== landToken) return;   // reduced motion took over mid-approach
         if (start === null) start = now;
         var x = Math.min(1, (now - start) / DUR);
         place(1 - Math.pow(1 - x, 3));                 // ease out: a long approach, a gentle flare onto the pad
-        if (x < 1) requestAnimationFrame(step);
-        else { landed = true; setTimeout(function () { if (!fig.matches(':hover')) setSpin(set, false); }, 450); }
+        if (x < 1) landRaf = requestAnimationFrame(step);
+        else { landed = true; setTimeout(function () { if (token === landToken && !fig.matches(':hover')) setSpin(set, false); }, 450); }
       });
     }
+    motionReacts.push(function () {
+      if (!reduceMotion) return;   // turning off: the quad is on the pad already; hover spin resumes via the shared loop
+      landToken++;
+      if (landRaf) { cancelAnimationFrame(landRaf); landRaf = 0; }
+      place(1); landed = true;
+    });
     if (reduceMotion || !('IntersectionObserver' in window)) { place(1); landed = true; }
     else {
       place(0);
@@ -831,6 +875,15 @@
     if ('ResizeObserver' in window) new ResizeObserver(function () { if (stage.clientWidth !== lastW) draw(); }).observe(stage);
     else addEventListener('resize', draw);
     stage.onLive = function (on) { setSpin(set, on); };
+    motionReacts.push(function () {
+      motion = !reduceMotion && CSS.supports('offset-path', 'path("M0 0L1 1")');
+      art.classList.toggle('k-still', !motion);
+      draw();   // rebuild marks static (or travelling again) for the new setting
+      if (set) {
+        set.qa.classList.toggle('spinning', set.on && !reduceMotion);
+        if (set.on && !reduceMotion && !spinRaf) spinRaf = requestAnimationFrame(spinTick);
+      }
+    });
 
     // Pointing at a device or its tag lights it and its links (CSS does the dimming). Touch: a tap toggles.
     function focusOn(kit) { if (kit) stage.dataset.on = kit; else delete stage.dataset.on; }
@@ -1006,7 +1059,10 @@
       });
       here.innerHTML = name;   // small screens: the current section beside the menu button
     }
-    addEventListener('scroll', onScroll, { passive: true });
+    var railRaf = 0;
+    addEventListener('scroll', function () {
+      if (!railRaf) railRaf = requestAnimationFrame(function () { railRaf = 0; onScroll(); });
+    }, { passive: true });
     addEventListener('resize', measure);
     addEventListener('load', measure);
     measure();
@@ -1037,7 +1093,9 @@
     var pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, target = null, heading = 0, lastMove = -1e9;
     var trail = [], t0 = performance.now(), visible = true, raf = 0, spin = 0;
 
+    var cachedColors = null;
     function size() {
+      cachedColors = null;   // colours are re-read on resize, not every frame
       dpr = Math.min(2, devicePixelRatio || 1);
       W = hero.clientWidth; H = hero.clientHeight;
       cv.width = W * dpr; cv.height = H * dpr;
@@ -1045,8 +1103,11 @@
       if (!pos.x) { pos.x = W * 0.72; pos.y = H * 0.45; }
     }
     function colors() {
-      var cs = getComputedStyle(document.documentElement);
-      return { ink: cs.getPropertyValue('--ink').trim(), accent: cs.getPropertyValue('--accent').trim(), muted: cs.getPropertyValue('--muted').trim() };
+      if (!cachedColors) {
+        var cs = getComputedStyle(document.documentElement);
+        cachedColors = { ink: cs.getPropertyValue('--ink').trim(), accent: cs.getPropertyValue('--accent').trim(), muted: cs.getPropertyValue('--muted').trim() };
+      }
+      return cachedColors;
     }
     // With no pointer, the quad flies a slow figure-eight on the open side of the hero.
     function auto(t) {
@@ -1126,6 +1187,14 @@
     });
     hero.addEventListener('pointerleave', function () { target = null; });
     addEventListener('resize', function () { size(); kick(); });
+    motionReacts.push(function () {
+      var hint = $('hero-hint');
+      if (hint) hint.hidden = reduceMotion || matchMedia('(hover: none)').matches;
+      if (reduceMotion) {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        frame(performance.now());   // one static frame; frame() won't reschedule while reduced
+      } else kick();
+    });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (en) { visible = en[0].isIntersecting; kick(); }).observe(hero);
     }
