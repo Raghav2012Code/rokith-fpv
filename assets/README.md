@@ -5,6 +5,7 @@ Missing files are simply skipped.
 
 | File | Where it shows |
 |---|---|
+| `assets/Rokith-Kumaar-CV.pdf` | CV PDF generated from `cv.html` (see the CV section in the root README) |
 | `assets/rokith.jpg` | Portrait in the About section (4:5 crop works best) |
 | `assets/drones/agrifly.jpg` | Agrifly in the Hangar (replaces the schematic) |
 | `assets/drones/manta.jpg` | Manta |

@@ -15,3 +15,14 @@ Plain HTML, CSS and JavaScript. No build step: open `index.html`, or serve the f
 `index.html` loads `styles.css?v=…` and `script.js?v=…`. Bump that version in both links (e.g. `20261121a` →
 `20261121b`, or a new date) with every change to the CSS or JS, so visitors who have the old files cached get the new
 ones on a normal reload.
+
+## CV
+
+`assets/Rokith-Kumaar-CV.pdf` is generated from `cv.html`. Edit the content in `cv.html`, then regenerate the PDF
+with headless Chrome:
+
+```
+chrome --headless=new --no-pdf-header-footer --print-to-pdf="<absolute path>\assets\Rokith-Kumaar-CV.pdf" http://localhost:<port>/cv.html
+```
+
+It must stay one A4 page.
