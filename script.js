@@ -316,6 +316,7 @@
       item.className = 'craft';
       card.className = 'spec-card';
       item.dataset.craft = card.dataset.craft = d.id;
+      item.tabIndex = card.tabIndex = 0;
       item.style.setProperty('--lift', f(-10 * s) + 'px');  // SVG user units, so the lift scales with the drawing
       item.innerHTML =
         '<svg viewBox="' + vb.map(f).join(' ') + '" role="img" aria-label="Drawing of ' + d.name + ', ' + d.inch + '-inch">' +
@@ -342,6 +343,12 @@
       [item, card].forEach(function (el) {
         el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') pair(d.id, true); });
         el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') pair(d.id, false); });
+        el.addEventListener('focusin', function () { pair(d.id, true); });
+        el.addEventListener('focusout', function (e) {
+          var other = el === item ? card : item;
+          if (e.relatedTarget === other || item.matches(':hover') || card.matches(':hover')) return;
+          pair(d.id, false);
+        });
         // Touch has no hover: a tap spins this aircraft up and the others down.
         el.addEventListener('pointerdown', function (e) {
           if (e.pointerType === 'mouse') return;
@@ -835,6 +842,12 @@
     // Pointing at a device or its tag lights it and its links (CSS does the dimming). Touch: a tap toggles.
     function focusOn(kit) { if (kit) stage.dataset.on = kit; else delete stage.dataset.on; }
     function devOf(e) { var el = e.target.closest && e.target.closest('.kit-tag, .k-dev'); return el ? el.getAttribute('data-kit') : null; }
+    stage.querySelectorAll('.kit-tag').forEach(function (el) { el.tabIndex = 0; });
+    stage.addEventListener('focusin', function (e) { focusOn(devOf(e)); });
+    stage.addEventListener('focusout', function (e) {
+      var nx = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.kit-tag');
+      if (!nx) focusOn(null);
+    });
     stage.addEventListener('pointerover', function (e) { if (e.pointerType === 'mouse') focusOn(devOf(e)); });
     stage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') focusOn(null); });
     stage.addEventListener('pointerdown', function (e) {

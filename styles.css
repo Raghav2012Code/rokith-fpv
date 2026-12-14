@@ -353,6 +353,7 @@ a { color: inherit; }
   transition: background-color .2s, box-shadow .2s;
 }
 .spec-card.is-on { background: var(--surface); box-shadow: inset 0 2px 0 var(--accent); }
+.craft:focus-visible, .spec-card:focus-visible, .kit-tag:focus-visible { outline-offset: -2px; }
 .spec-photo:not(:empty) { margin-bottom: 16px; }
 .spec-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line); }
 .bay-class { display: flex; align-items: center; gap: 10px; font: 500 14px/1.4 var(--display); color: var(--muted); }
