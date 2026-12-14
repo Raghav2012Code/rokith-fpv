@@ -334,6 +334,19 @@
         card.querySelector('.spec-photo').appendChild(img);
       });
     });
+    function stopAll() {
+      fleet.forEach(function (o) { pair(o.id, false); });
+    }
+    // Touch has no pointerleave to spin down: a tap outside the hangar does it.
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' && !hangar.contains(e.target)) stopAll();
+    });
+    // Scrolling the hangar off screen spins it down too; the shared loop then goes idle.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) {
+        if (!en[en.length - 1].isIntersecting) stopAll();
+      }).observe(hangar);
+    }
   });
 
   /* ── Projects: the Agrifly mission sheet draws the same 10-inch aircraft as the hangar ── */
