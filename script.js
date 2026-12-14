@@ -862,6 +862,20 @@
     $('compose-form').addEventListener('submit', function (e) { e.preventDefault(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });   // click on the backdrop
     dlg.addEventListener('close', function () { if (opener) opener.focus(); });
+    dlg.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var f = Array.prototype.slice.call(dlg.querySelectorAll('a[href],button,input,textarea,select,[tabindex]'))
+        .filter(function (el) { return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length; });
+      if (!f.length) return;
+      if (f.indexOf(document.activeElement) === -1) {     // focus on the dialog itself: keep the next Tab inside
+        e.preventDefault();
+        (e.shiftKey ? f[f.length - 1] : f[0]).focus();
+      } else if (e.shiftKey && document.activeElement === f[0]) {
+        e.preventDefault(); f[f.length - 1].focus();
+      } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) {
+        e.preventDefault(); f[0].focus();
+      }
+    });
     [gmail, outlook].forEach(function (a) {
       a.addEventListener('click', function () { say('Opened in a new tab. Send it from there.'); });
     });
