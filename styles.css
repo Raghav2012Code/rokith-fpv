@@ -12,7 +12,7 @@
   --grid-step: 32px;                       /* minor cell; major every 5 */
   --accent: #f04a00;
   --accent-ink: #b83800;      /* accent that passes contrast as small text */
-  --on-accent: #fff;
+  --on-accent: #15171a;       /* ink on --accent: 4.86:1 (white was 3.69:1) */
   --gold: #b8860b;
   --silver: #6f7780;
   --bronze: #a45a2a;
@@ -451,7 +451,7 @@ a { color: inherit; }
 .kit-stage[data-on="hands"] [data-kit="hands"] h4, .kit-stage[data-on="air"] [data-kit="air"] h4,
 .kit-stage[data-on="eyes"] [data-kit="eyes"] h4, .kit-stage[data-on="ground"] [data-kit="ground"] h4 { border-color: var(--accent); }
 .kit-stage[data-on="hands"] [data-kit="hands"] .kit-no, .kit-stage[data-on="air"] [data-kit="air"] .kit-no,
-.kit-stage[data-on="eyes"] [data-kit="eyes"] .kit-no, .kit-stage[data-on="ground"] [data-kit="ground"] .kit-no { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--on-accent); }
+.kit-stage[data-on="eyes"] [data-kit="eyes"] .kit-no, .kit-stage[data-on="ground"] [data-kit="ground"] .kit-no { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
 
 /* >= 760px: the loop. script.js lays the drawing out in CSS pixels and places every tag and link name on it,
    inside the plate's grid area. */
@@ -1251,10 +1251,10 @@ html:not(.js) .mission-art svg { display: none; }
 .brief-stamp {
   flex: none; padding: 6px 10px 5px; border: 1.5px dashed var(--line); border-radius: 2px;
   font: 600 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--muted) 78%, var(--surface));   /* quiet at rest, ~3.7:1 on the slip */
+  color: var(--muted);   /* quiet at rest, 6.12:1 on the slip */
   transform: rotate(-4deg); transition: transform .25s ease, color .15s, background-color .15s, border-color .15s;
 }
-.brief:is(:hover, :focus-visible) .brief-stamp { border-style: solid; border-color: var(--accent-ink); background-color: var(--accent-ink); color: var(--on-accent); transform: rotate(-2deg) scale(1.06); }
+.brief:is(:hover, :focus-visible) .brief-stamp { border-style: solid; border-color: var(--accent-ink); background-color: var(--accent-ink); color: #fff; transform: rotate(-2deg) scale(1.06); }
 /* FP-01 is the primary brief: inked sheet and a solid title strip */
 .brief-primary .brief-sheet { border-color: var(--ink); }
 .brief-primary::before { border-color: var(--muted); }
