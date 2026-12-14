@@ -537,6 +537,7 @@
 
     var landed = false, landRaf = 0, landToken = 0;
     function land() {
+      if (reduceMotion) { place(1); landed = true; return; }   // toggled on after load, before the pad was seen
       var start = null, DUR = 2200, token = ++landToken;
       setSpin(set, true);
       landRaf = requestAnimationFrame(function step(now) {
