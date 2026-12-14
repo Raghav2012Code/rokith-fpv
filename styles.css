@@ -1602,3 +1602,15 @@ html:not(.js) .mission-art svg { display: none; }
   .nura-ch::before { transition: none; }
   .js .nura-prog li, .js .nura-prog li::after { opacity: 1; transform: none; transition: none; }
 }
+
+/* Coarse pointers: every hit area at least 44x44px. Fine-pointer layout is untouched. */
+@media (pointer: coarse) {
+  .skip, .btn, .copy { min-height: 44px; }
+  .btn { min-width: 44px; }
+  .compose-x { width: 44px; height: 44px; }
+  .proof a, .lb-notes a { display: block; min-height: 44px; padding-block: 11px; }
+  .foot-top { display: inline-flex; align-items: center; min-height: 44px; }
+  .lb-refs a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: 8px; padding: 0; }
+  .lb-refs a:first-child { padding-right: 0; }
+  .lb-refs a + a { margin-left: 8px; padding-left: 0; }
+}
