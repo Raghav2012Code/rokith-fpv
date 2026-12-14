@@ -234,8 +234,9 @@
     var target = 7, cur = 7, raf = 0, last = 0, lastActive = -1;
     function readTarget() {
       if (!live) return 7;
-      var stageH = innerHeight - 56, range = build.offsetHeight - stageH;
-      var p = range > 0 ? clamp((56 - build.getBoundingClientRect().top) / range) : 1;
+      var topH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 56;
+      var stageH = innerHeight - topH, range = build.offsetHeight - stageH;
+      var p = range > 0 ? clamp((topH - build.getBoundingClientRect().top) / range) : 1;
       return Math.min(7, p / 0.88 * 7);   // the last stretch of scroll rests on the finished aircraft
     }
     function render(sf) {
@@ -1013,7 +1014,7 @@
   });
 
   guard('menu', function menu() {
-    var btn = $('menu-btn'), nav = $('site-nav'), top = document.querySelector('.top');
+    var btn = $('menu-btn'), nav = $('site-nav'), top = document.querySelector('.site-head');
     var small = matchMedia('(max-width: 820px)');
     function set(open, focusBtn) {
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
