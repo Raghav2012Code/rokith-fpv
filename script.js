@@ -3,16 +3,35 @@
   'use strict';
   var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var $ = function (id) { return document.getElementById(id); };
+  function guard(name, fn) {
+    try { fn(); } catch (e) { console.error('[rokith] ' + name + ' failed:', e); }
+  }
+
+  /* ── Reveal on scroll: registered first, so no feature failure can leave content hidden ── */
+  guard('reveal', function () {
+    var reveals = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window && !reduceMotion) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      reveals.forEach(function (el) { io.observe(el); });
+    } else {
+      reveals.forEach(function (el) { el.classList.add('in'); });
+    }
+  });
 
   /* ── Age and year, so the page never goes stale ── */
-  (function () {
+  guard('age and year', function () {
     var now = new Date();
     var born = { y: 2009, m: 12, d: 12 };
     var age = now.getFullYear() - born.y;
     if (now.getMonth() + 1 < born.m || (now.getMonth() + 1 === born.m && now.getDate() < born.d)) age--;
-    $('age').textContent = age;
-    $('year').textContent = now.getFullYear();
-  })();
+    var ageEl = $('age'), yearEl = $('year');
+    if (ageEl) ageEl.textContent = age;
+    if (yearEl) yearEl.textContent = now.getFullYear();
+  });
 
   /* ── Optional photos: drop a file at the path and it appears. Missing files are ignored. ── */
   function tryPhoto(src, alt, onload) {
@@ -21,10 +40,13 @@
     img.onload = function () { onload(img); };
     img.src = src;
   }
-  tryPhoto('assets/rokith.jpg', 'Rokith Kumaar', function (img) {
-    var fig = $('portrait');
-    fig.appendChild(img);
-    fig.hidden = false;
+  guard('portrait photo', function () {
+    tryPhoto('assets/rokith.jpg', 'Rokith Kumaar', function (img) {
+      var fig = $('portrait');
+      if (!fig) return;
+      fig.appendChild(img);
+      fig.hidden = false;
+    });
   });
 
   /* ── Hangar ── */
@@ -168,7 +190,7 @@
   }
 
   /* 1. The build: scroll assembles the exploded quad, one stage per step */
-  (function () {
+  guard('build', function () {
     var build = $('build'), art = $('build-art'), meter = $('build-meter');
     var steps = Array.prototype.slice.call(document.querySelectorAll('#build-steps li'));
     var Q = quad(1, false);
@@ -240,7 +262,7 @@
     addEventListener('resize', onScroll);
     target = cur = readTarget();
     render(cur);
-  })();
+  });
 
   /* 2. The hangar: every aircraft side by side on one ground line, to scale, keyed to a spec sheet */
   var fleet = [
@@ -255,7 +277,7 @@
     { id: 'cinebot30', name: 'Cinebot 30', inch: 3, cls: 'Cinematic', role: 'Cinematic FPV flying', ducts: true,
       desc: 'A ducted cinematic rig for smooth, close-proximity FPV footage.' }
   ];
-  (function () {
+  guard('hangar', function () {
     var hangar = $('hangar'), lineup = $('lineup'), sheet = $('spec-sheet'), sets = {};
     // Columns are as wide as each aircraft's propeller size, and each drawing fills its column, so the lineup is to scale.
     lineup.style.gridTemplateColumns = fleet.map(function (d) { return 'minmax(0, ' + d.inch + 'fr)'; }).join(' ');
@@ -312,10 +334,10 @@
         card.querySelector('.spec-photo').appendChild(img);
       });
     });
-  })();
+  });
 
   /* ── Projects: the Agrifly mission sheet draws the same 10-inch aircraft as the hangar ── */
-  (function () {
+  guard('agrifly mission sheet', function () {
     var card = $('agrifly'), art = $('agrifly-art');
     if (!card || !art) return;
     var s = 2, Q = quad(s, false);
@@ -331,20 +353,22 @@
     card.addEventListener('focusin', function () { setSpin(set, true); });
     card.addEventListener('focusout', function (e) { if (!card.contains(e.relatedTarget)) setSpin(set, card.matches(':hover')); });
     tryPhoto('assets/drones/agrifly.jpg', 'Agrifly, the 10-inch agricultural drone', function (img) { art.replaceWith(img); });
-  })();
+  });
 
   /* ── NURA Robotics: optional photos. A file at assets/nura/<data-nura-photo>.jpg replaces that frame's placeholder. ── */
-  Array.prototype.forEach.call(document.querySelectorAll('[data-nura-photo]'), function (fig) {
-    tryPhoto('assets/nura/' + fig.dataset.nuraPhoto + '.jpg', fig.dataset.alt || '', function (img) {
-      var frame = fig.querySelector('.nura-frame');
-      frame.replaceChildren(img);
-      frame.removeAttribute('aria-hidden');
-      fig.classList.add('has-photo');
+  guard('nura photos', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nura-photo]'), function (fig) {
+      tryPhoto('assets/nura/' + fig.dataset.nuraPhoto + '.jpg', fig.dataset.alt || '', function (img) {
+        var frame = fig.querySelector('.nura-frame');
+        frame.replaceChildren(img);
+        frame.removeAttribute('aria-hidden');
+        fig.classList.add('has-photo');
+      });
     });
   });
 
   /* ── Skypro: the optional logo, the contact address and a light photo parallax ── */
-  (function () {
+  guard('skypro', function () {
     var sec = $('skypro');
     if (!sec) return;
     // optional logo: drop a file at assets/skypro/logo.svg and it replaces the typographic wordmark
@@ -373,10 +397,10 @@
       }).observe(sec);
     }
     if (!reduceMotion) addEventListener('scroll', onScroll, { passive: true });
-  })();
+  });
 
   /* ── Contact: isometric landing pad. The quad flies the approach line, touches down on the H and spools down. ── */
-  (function () {
+  guard('landing pad', function () {
     var art = $('lp-art'), fig = art && art.closest('.lp-pad');
     if (!art) return;
     var SVGNS = 'http://www.w3.org/2000/svg';
@@ -442,7 +466,7 @@
     // once it has landed, hovering the pad spins the props up again
     fig.addEventListener('mouseenter', function () { if (landed) setSpin(set, true); });
     fig.addEventListener('mouseleave', function () { if (landed) setSpin(set, false); });
-  })();
+  });
 
   /* ── Fleet, part 3: the kit as a loop ──
         Radio, aircraft and goggles stand on stations along a track on the ground plane, so the track is drawn in
@@ -452,7 +476,7 @@
         >= 1100px the loop with every tag beside its device; 760-1099px the loop with the tags in a grid below;
         phone a vertical spine, each device level with its tag. The motion is CSS (offset-path packets and a
         translating dash pattern), paused unless .live; the quad's props idle while .live. */
-  (function () {
+  guard('kit loop', function () {
     var stage = $('kit-stage'), art = $('kit-art');
     if (!stage || !art) return;
     var li = {};
@@ -771,31 +795,20 @@
       var kit = devOf(e);
       focusOn(kit && stage.dataset.on !== kit ? kit : null);
     });
-  })();
-
-  /* ── Flight log figures, the kit loop and Agrifly's data flow: their CSS loops run only while on screen ── */
-  document.querySelectorAll('.log-fig, .kit-stage, .flow').forEach(function (fig) {
-    function live(on) { fig.classList.toggle('live', on); if (fig.onLive) fig.onLive(on); }
-    if (!('IntersectionObserver' in window)) { live(true); return; }
-    new IntersectionObserver(function (en) { live(en[en.length - 1].isIntersecting); }).observe(fig);
   });
 
-  /* ── Reveal on scroll ── */
-  var reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !reduceMotion) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
-      });
-    }, { rootMargin: '0px 0px -8% 0px' });
-    reveals.forEach(function (el) { io.observe(el); });
-  } else {
-    reveals.forEach(function (el) { el.classList.add('in'); });
-  }
+  /* ── Flight log figures, the kit loop and Agrifly's data flow: their CSS loops run only while on screen ── */
+  guard('on-screen loops', function () {
+    document.querySelectorAll('.log-fig, .kit-stage, .flow').forEach(function (fig) {
+      function live(on) { fig.classList.toggle('live', on); if (fig.onLive) fig.onLive(on); }
+      if (!('IntersectionObserver' in window)) { live(true); return; }
+      new IntersectionObserver(function (en) { live(en[en.length - 1].isIntersecting); }).observe(fig);
+    });
+  });
 
   /* ── Landing: compose panel. mailto alone does nothing on machines without a desktop mail app, so the
         briefs open an editable message the visitor can send through Gmail, Outlook, their app, or copy. ── */
-  (function () {
+  guard('compose panel', function () {
     var dlg = $('compose');
     if (!dlg || typeof dlg.showModal !== 'function') return;   // no <dialog> support: the mailto links keep working
     var HOME = 'rokithkumaar742@gmail.com', TO = HOME, toEl = dlg.querySelector('.compose-to');
@@ -862,10 +875,10 @@
         navigator.clipboard.writeText(text).then(done, function () { body.select(); say('Message selected. Press Ctrl+C to copy.'); });
       } else { body.select(); say('Message selected. Press Ctrl+C to copy.'); }
     });
-  })();
+  });
 
   /* ── Landing: copy the email address. Without the Clipboard API, select it (and try the old copy command). ── */
-  (function () {
+  guard('copy email', function () {
     var btn = $('copy-mail'), mail = $('lp-mail'), status = $('copy-status'), timer = 0;
     function show(label, msg) {
       btn.textContent = label;
@@ -889,54 +902,56 @@
         navigator.clipboard.writeText(btn.dataset.copy).then(function () { show('Copied ✓', 'Email address copied'); }, fallback);
       } else fallback();
     });
-  })();
+  });
 
   /* ── Flight rail, current section and the small-screen menu ──
      Waypoints sit at equal steps down the rail (hero first, as the start mark); the marker flies from one waypoint to
      the next as that section scrolls past, so a long section takes longer to cross but never squeezes the others. */
-  var sections = Array.prototype.slice.call(document.querySelectorAll('[data-wp]'));
-  var rail = document.querySelector('.rail'), marker = $('rail-marker'), here = $('top-here');
-  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav a'));
-  var wps = sections.map(function (s) {
-    var d = document.createElement('div');
-    d.className = 'rail-wp' + (s.dataset.wp ? '' : ' home');
-    d.innerHTML = '<i></i>' + s.dataset.wp;
-    rail.insertBefore(d, marker);
-    return d;
-  });
-  var PAD = 40, current = -1;
-  function railY(i) { return PAD + i / (sections.length - 1) * (rail.clientHeight - 2 * PAD); }
-  function measure() {
-    wps.forEach(function (d, i) { d.style.top = railY(i) + 'px'; });
-    onScroll();
-  }
-  function onScroll() {
-    var probe = scrollY + innerHeight * 0.35, active = 0, n = sections.length;
-    sections.forEach(function (s, i) { if (s.offsetTop <= probe) active = i; });
-    var atEnd = scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
-    if (atEnd) active = n - 1;
-    var pos = active;
-    if (active < n - 1) {
-      var t0 = sections[active].offsetTop, t1 = sections[active + 1].offsetTop;
-      pos += Math.min(1, Math.max(0, (probe - t0) / Math.max(1, t1 - t0)));
-    }
-    if (rail.clientHeight) marker.style.top = (PAD + pos / (n - 1) * (rail.clientHeight - 2 * PAD)) + 'px';
-    if (active === current) return;
-    current = active;
-    wps.forEach(function (d, i) { d.classList.toggle('passed', i < active); d.classList.toggle('on', i === active); });
-    var id = sections[active].id, name = '';
-    navLinks.forEach(function (a) {
-      var on = a.getAttribute('href') === '#' + id;
-      if (on) { a.setAttribute('aria-current', 'location'); name = a.innerHTML; } else a.removeAttribute('aria-current');
+  guard('flight rail', function () {
+    var sections = Array.prototype.slice.call(document.querySelectorAll('[data-wp]'));
+    var rail = document.querySelector('.rail'), marker = $('rail-marker'), here = $('top-here');
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav a'));
+    var wps = sections.map(function (s) {
+      var d = document.createElement('div');
+      d.className = 'rail-wp' + (s.dataset.wp ? '' : ' home');
+      d.innerHTML = '<i></i>' + s.dataset.wp;
+      rail.insertBefore(d, marker);
+      return d;
     });
-    here.innerHTML = name;   // small screens: the current section beside the menu button
-  }
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', measure);
-  addEventListener('load', measure);
-  measure();
+    var PAD = 40, current = -1;
+    function railY(i) { return PAD + i / (sections.length - 1) * (rail.clientHeight - 2 * PAD); }
+    function measure() {
+      wps.forEach(function (d, i) { d.style.top = railY(i) + 'px'; });
+      onScroll();
+    }
+    function onScroll() {
+      var probe = scrollY + innerHeight * 0.35, active = 0, n = sections.length;
+      sections.forEach(function (s, i) { if (s.offsetTop <= probe) active = i; });
+      var atEnd = scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+      if (atEnd) active = n - 1;
+      var pos = active;
+      if (active < n - 1) {
+        var t0 = sections[active].offsetTop, t1 = sections[active + 1].offsetTop;
+        pos += Math.min(1, Math.max(0, (probe - t0) / Math.max(1, t1 - t0)));
+      }
+      if (rail.clientHeight) marker.style.top = (PAD + pos / (n - 1) * (rail.clientHeight - 2 * PAD)) + 'px';
+      if (active === current) return;
+      current = active;
+      wps.forEach(function (d, i) { d.classList.toggle('passed', i < active); d.classList.toggle('on', i === active); });
+      var id = sections[active].id, name = '';
+      navLinks.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        if (on) { a.setAttribute('aria-current', 'location'); name = a.innerHTML; } else a.removeAttribute('aria-current');
+      });
+      here.innerHTML = name;   // small screens: the current section beside the menu button
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', measure);
+    addEventListener('load', measure);
+    measure();
+  });
 
-  (function menu() {
+  guard('menu', function menu() {
     var btn = $('menu-btn'), nav = $('site-nav'), top = document.querySelector('.top');
     var small = matchMedia('(max-width: 820px)');
     function set(open, focusBtn) {
@@ -952,10 +967,10 @@
     top.addEventListener('focusout', function (e) { if (e.relatedTarget && !top.contains(e.relatedTarget)) set(false); });
     document.addEventListener('pointerdown', function (e) { if (!top.contains(e.target)) set(false); });
     small.addEventListener('change', function () { set(false); });
-  })();
+  });
 
   /* ── Hero: a line-art quad that follows the cursor and leaves a flight trail ── */
-  (function () {
+  guard('hero', function () {
     var cv = $('sky'), hero = $('hero'), ctx = cv.getContext('2d');
     var W = 0, H = 0, dpr = 1;
     var pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, target = null, heading = 0, lastMove = -1e9;
@@ -1056,5 +1071,5 @@
     if (reduceMotion || matchMedia('(hover: none)').matches) $('hero-hint').hidden = true;
     size();
     kick();
-  })();
+  });
 })();
